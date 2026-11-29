@@ -1,7 +1,7 @@
 {
   "name": "schemabounce",
   "displayName": "SchemaBounce agent kit",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "license": "Apache-2.0",
   "description": "The SchemaBounce skill for agents: the whole platform as one skill loaded just in time, with decision records cited from the files you change.",
   "author": {
@@ -11,6 +11,7 @@
   },
   "homepage": "https://github.com/SchemaBounce/schemabounce-agent-kit",
   "repository": "https://github.com/SchemaBounce/schemabounce-agent-kit",
+  "privacyPolicyUrl": "https://schemabounce.com/privacy",
   "keywords": [
     "schemabounce",
     "agents",
