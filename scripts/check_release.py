@@ -31,7 +31,7 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 
 def manifest_versions():
     out = {}
-    for rel in (".claude-plugin/plugin.json", "plugin.json"):
+    for rel in (".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"):
         out[rel] = json.loads((ROOT / rel).read_text())["version"]
     market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
     for p in market.get("plugins", []):
