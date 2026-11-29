@@ -1,0 +1,10 @@
+{
+  "name": "schemabounce",
+  "version": "0.5.2",
+  "description": "One SchemaBounce skill covering the whole platform, plus decisions and goals through the hosted SchemaBounce MCP.",
+  "mcpServers": {
+    "schemabounce": {
+      "httpUrl": "https://mcp.schemabounce.com/mcp"
+    }
+  }
+}
