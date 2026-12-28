@@ -165,6 +165,30 @@ To make the kit's decision rules persistent in a repository, render
 `AGENTS.md` with the script above. Other agents can still copy
 `skills/schemabounce/` and configure the hosted MCP manually.
 
+## Install in Cursor
+
+The kit is not listed in Cursor's marketplace yet. To use it, load it as a
+local plugin:
+
+```
+git clone https://github.com/SchemaBounce/schemabounce-agent-kit.git \
+  ~/.cursor/plugins/local/schemabounce
+```
+
+Restart Cursor or run **Developer: Reload Window**, then open **Customize** and
+check that the `schemabounce` skill and MCP server are listed. Sign in to the
+MCP server when Cursor asks. On an Enterprise plan, an admin has to turn on
+**Allow local plugin imports** first. To update, run `git pull` in that folder
+and reload.
+
+Cursor reads the root `plugin.json` and `mcp.json`. Its
+[plugin reference](https://cursor.com/docs/reference/plugins) says this format
+loads skills and MCP servers, not hooks, so decisions are not looked up before
+an edit: the skill tells the agent to call `sb_decision` itself. To keep the
+decision rules in a repository's `AGENTS.md`, see
+[Enable for everyone in a repository](#enable-for-everyone-in-a-repository).
+The credentials file described above works only in Claude Code.
+
 ## Hosted Code Mode
 
 SchemaBounce loads this kit, pinned to a release, into every hosted code
@@ -199,11 +223,11 @@ Public overview: <https://schemabounce.com/linear-app>.
 
 ## Where each part loads
 
-| Part | Claude Code | Codex | Cowork | claude.ai chat |
-|---|---|---|---|---|
-| Skill `schemabounce` | Loads | Loads | Loads | Loads |
-| Pre-edit and Bash hooks | Loads | Not loaded | Loads | Not loaded (chat has no hooks) |
-| Hosted SchemaBounce MCP | Loads | Connect with OAuth | Connect it from the plugin's Connectors tab | Connect it from the plugin's Connectors tab |
+| Part | Claude Code | Codex | Cursor | Cowork | claude.ai chat |
+|---|---|---|---|---|---|
+| Skill `schemabounce` | Loads | Loads | Loads | Loads | Loads |
+| Pre-edit and Bash hooks | Loads | Not loaded | Not loaded | Loads | Not loaded (chat has no hooks) |
+| Hosted SchemaBounce MCP | Loads | Connect with OAuth | Connect with OAuth | Connect it from the plugin's Connectors tab | Connect it from the plugin's Connectors tab |
 
 ## What this plugin runs, sends and fetches
 
@@ -238,7 +262,7 @@ Public overview: <https://schemabounce.com/linear-app>.
 | Path | What it is |
 |---|---|
 | `.claude-plugin/` | Plugin manifest and this repository's own (development) marketplace entry |
-| `plugin.json` | Portable plugin manifest for Codex and other Agent Plugins hosts; explicitly disables Claude hook discovery in Codex |
+| `plugin.json` | Portable plugin manifest for Codex, Cursor and other Agent Plugins hosts; explicitly disables Claude hook discovery in Codex |
 | `mcp.json` | Portable hosted MCP connection with OAuth client registration |
 | `.agents/plugins/marketplace.json` | Codex development marketplace for this checkout |
 | `hooks/hooks.json` | Before an edit and after a Bash command, asks the MCP which decisions govern the file (see DESIGN.md, "The edit hook") |
