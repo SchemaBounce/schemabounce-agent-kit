@@ -22,8 +22,17 @@ deploys, fires and does nothing.
 2. **Every `agent_action` needs `agent_id` and `prompt_template`.** The
    label is a caption for people. Without a prompt the agent runs a
    placeholder.
-3. **`source_handle` (`"true"` or `"false"`) belongs only on edges leaving a
-   `condition` node.**
+3. **`source_handle` names the outcome an edge follows.** An edge without one
+   runs on every outcome except a failure.
+
+   | Source step | `source_handle` values |
+   |---|---|
+   | `condition` | `true`, `false` |
+   | `escalation` | `approved`, `denied`, `expired` |
+   | `switch` | `case-0`, `case-1` and so on, `fallback` |
+   | `loop_over_items` | `loop` (each batch), `done` (after the last) |
+   | `agent_action` with `decision` | one of its outcomes |
+   | any work step | `error` (runs only when that step fails; one per step) |
 4. **Every workflow needs a trigger node.**
 5. Give nodes distinct `position` values, or omit them and the server lays
    them out top to bottom.
@@ -53,8 +62,11 @@ Minimum shape that runs:
   workflow that has one).
 - **Agent and model steps**: `agent_action`, `llm_prompt`, `code_job`.
 - **Tool call, no model**: `mcp_tool` (see below).
-- **Control flow**: `condition` (`expression`), `for_each`, `sub_workflow`,
-  `merge`, `delay` (`delay_seconds`; it only waits time), `escalation` (the
+- **Control flow**: `condition` (`expression`, such as
+  `_current.found == true`), `switch` (`rules`: a list of `expression` and
+  `label`, first match wins; `fallback`), `loop_over_items` (`itemsFrom`,
+  `batchSize`; the last body step has an edge back to it), `stop_error`
+  (`message`), `for_each`, `sub_workflow`, `merge`, `delay` (`delay_seconds`; it only waits time), `escalation` (the
   approval checkpoint: the run pauses until a person responds; `targetMode`
   supervisor, position or domain).
 - **Data steps**: `upsert_record`, `delete_record`, `http_request`,
@@ -132,6 +144,70 @@ agent step's reply is its `output` field, so `{{draft.output}}`.
 The pattern for anything that goes out: an agent step drafts and ends its reply
 with the exact values, an `escalation` for editorial review, then one
 `mcp_tool` step per channel.
+
+## Saving a record with no model (`upsert_record`)
+
+Config: `entityType`, `entityId`, and `data`, a list of
+`{"targetField": "...", "sourceTemplate": "..."}`. Values are saved as text.
+Templates read any earlier step (`{{node_id.field}}`), the previous step
+(`{{_current.field}}`) and the trigger (`{{trigger.field}}`). A reference that
+does not resolve saves an empty value, so check names against the step that
+makes them.
+
+After an `escalation`, `_current` holds only the answer
+(`escalationResponse`). Read the draft or the record id from the step that made
+it, by its node id.
+
+## Recipe: work a list, a person approves each one
+
+An agent picks the next item and drafts, a person decides, the message goes
+out, and the record remembers what happened so the next run moves on.
+
+An `agent_action` with `"expectJson": true` must answer with one JSON object,
+and later steps read its fields by name.
+
+```json
+{
+  "nodes": [
+    {"id": "every_weekday", "type": "schedule_trigger", "label": "Weekdays at 9",
+     "config": {"cron": "0 9 * * 1-5"}},
+    {"id": "draft_message", "type": "agent_action", "label": "Pick and draft",
+     "config": {"agent_id": "outreach", "expectJson": true,
+       "prompt_template": "Find one lead whose status is new. If there is none, answer {\"found\": false}. Otherwise answer {\"found\": true, \"lead_id\": ..., \"to\": ..., \"subject\": ..., \"body\": ...}. The body is two or three plain sentences."}},
+    {"id": "any_left", "type": "condition", "label": "Found one?",
+     "config": {"expression": "_current.found == true"}},
+    {"id": "review", "type": "escalation", "label": "Approve the message",
+     "config": {"targetMode": "supervisor", "escalationType": "approval", "urgency": "normal",
+       "summaryTemplate": "Send this to {{to}}? {{subject}}", "reviewSteps": ["draft_message"]}},
+    {"id": "send", "type": "mcp_tool", "label": "Send it",
+     "config": {"agentId": "outreach", "server": "mail", "tool": "send_message",
+       "arguments": {"to": "{{draft_message.to}}", "subject": "{{draft_message.subject}}",
+                     "body": "{{draft_message.body}}"}}},
+    {"id": "mark_sent", "type": "upsert_record", "label": "Mark contacted",
+     "config": {"entityType": "leads", "entityId": "{{draft_message.lead_id}}",
+       "data": [{"targetField": "status", "sourceTemplate": "contacted"}]}},
+    {"id": "mark_skipped", "type": "upsert_record", "label": "Mark skipped",
+     "config": {"entityType": "leads", "entityId": "{{draft_message.lead_id}}",
+       "data": [{"targetField": "status", "sourceTemplate": "skipped"}]}}
+  ],
+  "edges": [
+    {"source": "every_weekday", "target": "draft_message"},
+    {"source": "draft_message", "target": "any_left"},
+    {"source": "any_left", "target": "review", "source_handle": "true"},
+    {"source": "review", "target": "send", "source_handle": "approved"},
+    {"source": "send", "target": "mark_sent"},
+    {"source": "review", "target": "mark_skipped", "source_handle": "denied"}
+  ]
+}
+```
+
+- `server` and `tool` are placeholders: use the names of a connected tool.
+- **A daily limit is the schedule**: one item a run, so five runs a day is at
+  most five messages.
+- If the send tool also waits for approval, the person sees two cards. The
+  first shows the message, the second the exact call.
+- This graph has no `expired` edge, so an unanswered card fails the run and the
+  lead stays new for the next one.
 
 ## Lifecycle
 
